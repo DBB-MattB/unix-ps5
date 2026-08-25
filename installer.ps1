@@ -43,7 +43,7 @@ function Test-CreateProfile {
     $profilePath = $PROFILE
     $profileDir = Split-Path -Path $profilePath -Parent
     $githubProfileUrl = "$githubBaseURL/Microsoft.PowerShell_profile.ps1"
-    $blockVersion = "1.0.0" # Change this to the current version of the block
+    $blockVersion = "1.0.1" # Change this to the current version of the block
 
     # Create $PATH folder if not exists
     if (-not (Test-Path -Path $profileDir)) {
@@ -61,7 +61,7 @@ function Test-CreateProfile {
 if (Test-Path (Join-Path -Path `$env:USERPROFILE -ChildPath "unix-ps5\Microsoft.PowerShell_profile.ps1")) {
     . (Join-Path -Path `$env:USERPROFILE -ChildPath "unix-ps5\Microsoft.PowerShell_profile.ps1")
 } else {
-    iex (iwr "$githubProfileUrl" -UseBasicParsing).Content
+    iex ((iwr "$githubProfileUrl" -UseBasicParsing).Content.TrimStart([char]0xFEFF))
 }
 # END unix-ps5 v$blockVersion
 "@
@@ -69,8 +69,14 @@ if (Test-Path (Join-Path -Path `$env:USERPROFILE -ChildPath "unix-ps5\Microsoft.
     # Read current profile content
     $currentContent = Get-Content -Path $profilePath -Raw
 
-    # Remove any standalone occurrences of the block content
-    $currentContent = $currentContent -replace 'if\s*\(\s*Test-Path\s*\(\s*Join-Path\s*-Path\s*`?\$env:USERPROFILE\s*-ChildPath\s*"unix-ps5\\Microsoft.PowerShell_profile\.ps1"\s*\)\s*\)\s*\{\s*\.?\s*\(\s*Join-Path\s*-Path\s*`?\$env:USERPROFILE\s*-ChildPath\s*"unix-ps5\\Microsoft.PowerShell_profile\.ps1"\s*\)\s*\}\s*else\s*\{\s*iex\s*\(\s*iwr\s*".*?/Microsoft\.PowerShell_profile\.ps1"(\s+-UseBasicParsing)?\s*\)\.Content\s*\}', ''
+    # Remove any standalone occurrences of the block content (match without the surrounding BEGIN/END markers)
+    $currentContent = $currentContent -replace '(?m)^\s*if\s*\(\s*Test-Path\s*\(\s*Join-Path\s*-Path\s*`?\$env:USERPROFILE\s*-ChildPath\s*"unix-ps5\\Microsoft.PowerShell_profile\.ps1"\s*\)\s*\)\s*\{\s*\.?\s*\(\s*Join-Path\s*-Path\s*`?\$env:USERPROFILE\s*-ChildPath\s*"unix-ps5\\Microsoft.PowerShell_profile\.ps1"\s*\)\s*\}\s*else\s*\{\s*iex\s*\(\s*iwr\s*".*?/Microsoft\.PowerShell_profile\.ps1"(\s+-UseBasicParsing)?\s*\)\.Content\s*\}\s*$', ''
+
+    # Clean up BOM-corrupted line fragments written by an earlier broken run.
+    # When the BOM was included in an iex'd string, the comment '# This script also runs
+    # inside background jobs (separate powershell.exe processes)' was not parsed as a
+    # comment, so the word 'separate' was executed and the line ended up in the profile.
+    $currentContent = $currentContent -replace '(?m)^.*runs inside background jobs.*\r?\n?', ''
     # Check for existing block and its version
     if ($currentContent -match "# BEGIN unix-ps5 v(\d+\.\d+\.\d+)") {
         $existingVersion = $matches[1]
@@ -93,7 +99,7 @@ if (Test-Path (Join-Path -Path `$env:USERPROFILE -ChildPath "unix-ps5\Microsoft.
 function Initialize-DevEnv {
     # Load the helper once so Test-CommandExists, Test-ohmyposh, Test-$font etc. are all available.
     if ($global:canConnectToGitHub) {
-        . Invoke-Expression (Invoke-WebRequest -Uri "$githubBaseURL/pwsh_helper.ps1" -UseBasicParsing).Content
+        . Invoke-Expression (Get-ScriptText "$githubBaseURL/pwsh_helper.ps1")
     }
 
     $importedModuleCount = 0

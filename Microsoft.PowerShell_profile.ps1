@@ -58,13 +58,27 @@ $scriptBlock = {
     param($githubUser, $files, $baseDir, $canConnectToGitHub, $githubBaseURL)
     # Start-Job spawns a separate powershell.exe process, so TLS 1.2 must be enforced here again.
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    Invoke-Expression (Invoke-WebRequest -Uri "$githubBaseURL/pwsh_helper.ps1" -UseBasicParsing).Content
+    $helperText = (Invoke-WebRequest -Uri "$githubBaseURL/pwsh_helper.ps1" -UseBasicParsing).Content
+    # Strip the UTF-8 BOM before iex (see Get-ScriptText).
+    if ($null -ne $helperText) { $helperText = $helperText.TrimStart([char]0xFEFF) }
+    Invoke-Expression $helperText
     BackgroundTasks
 }
 
 # -----------------------------------------------------------------------------
 # Functions
 # -----------------------------------------------------------------------------
+
+# Downloads a script and returns its text, stripped of a leading UTF-8 BOM.
+# The BOM is required on disk for the PS 5.1 file parser, but when the content is
+# invoked as a string via Invoke-Expression the BOM becomes part of the first
+# token and breaks the first statement (e.g. '﻿$githubUser' is not recognized).
+function Get-ScriptText {
+    param([string]$Url)
+    $content = (Invoke-WebRequest -Uri $Url -UseBasicParsing).Content
+    if ($null -ne $content) { return $content.TrimStart([char]0xFEFF) }
+    return $content
+}
 
 # Simple built-in prompt (current path + git branch) used whenever Oh My Posh
 # is unavailable, fails to initialise, or the host is the PowerShell ISE.
@@ -129,7 +143,7 @@ if ($allFilesExist -contains $false) {
 if (Test-Path -Path $xConfigPath) {
     # Check if the Master config file exists; if so, skip every other check.
     Write-Host "✅ Successfully initialized unix-ps5`n" -ForegroundColor Green
-    Import-Module Terminal-Icons
+    Import-Module Terminal-Icons -ErrorAction SilentlyContinue
 } else {
     # If there is no internet connection, we cannot install anything.
     if (-not $global:canConnectToGitHub) {
@@ -137,7 +151,7 @@ if (Test-Path -Path $xConfigPath) {
         # 'return' instead of 'exit' so we never close the user's console window.
         return
     }
-    . Invoke-Expression (Invoke-WebRequest -Uri "$githubBaseURL/installer.ps1" -UseBasicParsing).Content
+    . Invoke-Expression (Get-ScriptText "$githubBaseURL/installer.ps1")
     Install-NuGet
     if (-not (Test-PowerShellVersion)) { return }
     Test-CreateProfile
@@ -175,7 +189,7 @@ if ($injectionMethod -eq "local") {
 } else {
     if ($global:canConnectToGitHub) {
         # Load Functions
-        . Invoke-Expression (Invoke-WebRequest -Uri "$githubBaseURL/functions.ps1" -UseBasicParsing).Content
+        . Invoke-Expression (Get-ScriptText "$githubBaseURL/functions.ps1")
         # Update the local cache of files in the background
         Start-Job -ScriptBlock $scriptBlock -ArgumentList $githubUser, $files, $baseDir, $global:canConnectToGitHub, $githubBaseURL | Out-Null
     } else {

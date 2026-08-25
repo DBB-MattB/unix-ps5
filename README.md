@@ -32,7 +32,7 @@ To make sure this can never happen to you, fork this repository and edit the fil
 ## TL:DR
 - Paste this into your Windows PowerShell 5.1 console, make sure to change the username if you forked the repository:
 ```powershell
-iex (iwr "https://raw.githubusercontent.com/DBB-MattB/unix-ps5/main/Microsoft.PowerShell_profile.ps1" -UseBasicParsing).Content
+iex ((iwr "https://raw.githubusercontent.com/DBB-MattB/unix-ps5/main/Microsoft.PowerShell_profile.ps1" -UseBasicParsing).Content.TrimStart([char]0xFEFF))
 ```
 
 ## Requirements 📋
@@ -71,10 +71,10 @@ Recommended but not auto-installed: **PSReadLine 2.x** (`Install-Module PSReadLi
 
 ## Usage 🚀
 - To activate this configuration:
-1. Paste in this command: `iex (iwr "https://raw.githubusercontent.com/DBB-MattB/unix-ps5/main/Microsoft.PowerShell_profile.ps1" -UseBasicParsing).Content`.
+1. Paste in this command: `iex ((iwr "https://raw.githubusercontent.com/DBB-MattB/unix-ps5/main/Microsoft.PowerShell_profile.ps1" -UseBasicParsing).Content.TrimStart([char]0xFEFF))`.
 2. The PowerShell profile is automatically created and the profile is injected into it if it does not exist. If it exists, manually place the snippet provided here into the $PROFILE by typing `notepad $PROFILE` into PowerShell. 🛠️:
 > ```powershell
-> if (Test-Path (Join-Path -Path $env:USERPROFILE -ChildPath "unix-ps5\Microsoft.PowerShell_profile.ps1")) { . (Join-Path -Path $env:USERPROFILE -ChildPath  "unix-ps5\Microsoft.PowerShell_profile.ps1") } else { iex (iwr "https://raw.githubusercontent.com/DBB-MattB/unix-ps5/main/Microsoft.PowerShell_profile.ps1" -UseBasicParsing).Content }
+> if (Test-Path (Join-Path -Path $env:USERPROFILE -ChildPath "unix-ps5\Microsoft.PowerShell_profile.ps1")) { . (Join-Path -Path $env:USERPROFILE -ChildPath  "unix-ps5\Microsoft.PowerShell_profile.ps1") } else { iex ((iwr "https://raw.githubusercontent.com/DBB-MattB/unix-ps5/main/Microsoft.PowerShell_profile.ps1" -UseBasicParsing).Content.TrimStart([char]0xFEFF)) }
 > ```
 
 3. (Recommended) Use Windows Terminal with the **Windows PowerShell** profile and select the installed Nerd Font under Settings > Defaults > Appearance > Font. 🔄
